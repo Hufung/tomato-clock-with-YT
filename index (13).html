@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura Pomodoro Clock | Custom Names</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Roboto+Mono:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #ff6b6b; --secondary-color: #4ecdc4;
+            --dark-color: #3a3a3a; --light-color: #ffffff;
+            --grey-color: #e0e0e0; --progress-angle: 0deg;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Poppins', sans-serif; display: flex;
+            justify-content: center; align-items: center; min-height: 100vh;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 99%, #fad0c4 100%);
+            animation: gradient-animation 15s ease infinite; background-size: 200% 200%;
+        }
+        @keyframes gradient-animation { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+        .container {
+            display: flex; flex-wrap: wrap; gap: 40px; align-items: center;
+            width: 90%; max-width: 850px; background: rgba(255, 255, 255, 0.3);
+            padding: 40px; border-radius: 25px; box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .timer-section { flex: 1 1 300px; display: flex; justify-content: center; align-items: center; }
+        .progress-circle {
+            width: 280px; height: 280px; border-radius: 50%; display: grid; place-items: center;
+            background: conic-gradient(var(--primary-color) var(--progress-angle), var(--grey-color) var(--progress-angle));
+        }
+        .progress-circle::before {
+            content: ''; position: absolute; width: 240px; height: 240px;
+            background: var(--light-color); border-radius: 50%;
+        }
+        #timer {
+            font-family: 'Roboto Mono', monospace; font-size: 4rem; font-weight: 700;
+            color: var(--dark-color); position: relative; z-index: 1;
+        }
+        .controls-section { flex: 1 1 350px; display: flex; flex-direction: column; gap: 20px; }
+        h1 { font-size: 2.2rem; color: var(--dark-color); text-align: center; }
+        .controls button {
+            font-family: 'Poppins', sans-serif; font-size: 1rem; font-weight: 600;
+            padding: 12px 20px; margin: 5px; border: none; border-radius: 12px;
+            cursor: pointer; transition: all 0.2s ease-in-out;
+            color: var(--light-color); background: var(--dark-color); width: 130px;
+        }
+        .controls button i { margin-right: 8px; }
+        .controls button:disabled { cursor: not-allowed; background-color: #b0b0b0 !important; }
+        #startBtn { background-color: var(--secondary-color); }
+        #startBtn:hover:not(:disabled) { transform: translateY(-3px); }
+        #pauseBtn { background-color: #f7b731; }
+        #pauseBtn:hover:not(:disabled) { transform: translateY(-3px); }
+        #resetBtn { background-color: var(--primary-color); }
+        #resetBtn:hover:not(:disabled) { transform: translateY(-3px); }
+        .input-group, .history-group { display: flex; gap: 10px; align-items: center; }
+        #playlistUrl, #playlistHistory {
+            flex-grow: 1; padding: 12px; border: 2px solid var(--grey-color);
+            border-radius: 12px; font-size: 0.9rem; background-color: #fff;
+        }
+        #playlistUrl:focus, #playlistHistory:focus { outline: none; border-color: var(--primary-color); }
+        #setPlaylistBtn {
+            padding: 12px 18px; background-color: var(--dark-color); color: white;
+            border: none; border-radius: 12px; cursor: pointer; font-weight: bold;
+        }
+        #player-container { display: none; }
+        .shortcuts { text-align: center; font-size: 0.85rem; color: #666; margin-top: 5px; }
+        .shortcuts kbd { background-color: #eee; border-radius: 3px; border: 1px solid #b4b4b4; padding: 2px 4px; font-family: monospace; }
+        .stats-section { margin-top: 15px; padding: 15px; background-color: rgba(255,255,255,0.4); border-radius: 12px; text-align: center; }
+        .stats-section h3 { font-size: 1rem; color: var(--dark-color); margin-bottom: 10px;}
+        .stats-section p { font-size: 0.9rem; }
+        #total-focus-time { font-weight: 700; color: var(--primary-color); }
+        .management-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 15px;}
+        .management-buttons button {
+            background: none; border: 1px solid #aaa; color: #555;
+            font-size: 0.8rem; padding: 5px 10px; border-radius: 8px; cursor: pointer;
+        }
+        .management-buttons button:disabled { cursor: not-allowed; color: #ccc; border-color: #ccc; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="timer-section">
+            <div class="progress-circle" id="progress-circle"><div id="timer">25:00</div></div>
+        </div>
+        <div class="controls-section">
+            <h1>Aura Pomodoro</h1>
+            <div class="input-group">
+                <input type="text" id="playlistUrl" placeholder="Paste YouTube Playlist URL">
+                <button id="setPlaylistBtn" title="Set Playlist"><i class="fa-solid fa-check"></i></button>
+            </div>
+            <div class="history-group">
+                 <select id="playlistHistory"><option value="">-- Saved Playlists --</option></select>
+            </div>
+            <div class="controls" style="text-align: center;">
+                <button id="startBtn" disabled><i class="fa-solid fa-play"></i> Start</button>
+                <button id="pauseBtn" disabled><i class="fa-solid fa-pause"></i> Pause</button>
+                <button id="resetBtn" disabled><i class="fa-solid fa-rotate-left"></i> Reset</button>
+            </div>
+            <div class="shortcuts"><kbd>Space</kbd> Start/Pause &nbsp;&nbsp; <kbd>R</kbd> Reset</div>
+            <div class="stats-section">
+                <h3>Statistics & Management</h3>
+                <p>Total Focus Time: <span id="total-focus-time">0m</span></p>
+                <div class="management-buttons">
+                    <button id="renamePlaylistBtn" disabled>Rename</button>
+                    <button id="resetStatsBtn">Reset Stats</button>
+                    <button id="clearHistoryBtn">Clear History</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="player-container"><div id="youtube-player"></div></div>
+    <script>
+        const tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        let player, timerInterval, isRunning = false, timeLeft = 1500;
+        const defaultTime = 1500;
+        let totalFocusSeconds = 0;
+        let playlistHistory = []; // Now an array of objects: {url: '', name: ''}
+
+        const dom = {
+            timer: document.getElementById('timer'),
+            progressCircle: document.getElementById('progress-circle'),
+            startBtn: document.getElementById('startBtn'),
+            pauseBtn: document.getElementById('pauseBtn'),
+            resetBtn: document.getElementById('resetBtn'),
+            setPlaylistBtn: document.getElementById('setPlaylistBtn'),
+            playlistUrlInput: document.getElementById('playlistUrl'),
+            totalFocusDisplay: document.getElementById('total-focus-time'),
+            playlistHistorySelect: document.getElementById('playlistHistory'),
+            resetStatsBtn: document.getElementById('resetStatsBtn'),
+            clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+            renamePlaylistBtn: document.getElementById('renamePlaylistBtn')
+        };
+        
+        function loadStateFromStorage() {
+            const savedTime = localStorage.getItem('totalFocusSeconds');
+            if (savedTime) totalFocusSeconds = parseInt(savedTime, 10);
+            
+            let savedHistory = localStorage.getItem('playlistHistory');
+            if (savedHistory) {
+                let parsedHistory = JSON.parse(savedHistory);
+                // **Migration for old data format (array of strings)**
+                if (parsedHistory.length > 0 && typeof parsedHistory[0] === 'string') {
+                    playlistHistory = parsedHistory.map(url => ({
+                        url: url,
+                        name: `ID: ${extractPlaylistId(url) || 'Unknown'}`
+                    }));
+                    saveHistoryToStorage(); // Save in the new format
+                } else {
+                    playlistHistory = parsedHistory;
+                }
+            }
+            updateTotalFocusDisplay();
+            renderPlaylistHistory();
+        }
+
+        function saveFocusTimeToStorage() { localStorage.setItem('totalFocusSeconds', totalFocusSeconds); }
+        function saveHistoryToStorage() { localStorage.setItem('playlistHistory', JSON.stringify(playlistHistory)); }
+
+        function addUrlToHistory(url) {
+            const exists = playlistHistory.some(item => item.url === url);
+            if (!exists) {
+                const newEntry = { url: url, name: `ID: ${extractPlaylistId(url)}` };
+                playlistHistory.unshift(newEntry);
+                playlistHistory = playlistHistory.slice(0, 15); // Keep latest 15
+                saveHistoryToStorage();
+                renderPlaylistHistory();
+            }
+        }
+
+        function renderPlaylistHistory() {
+            const currentSelection = dom.playlistHistorySelect.value;
+            dom.playlistHistorySelect.innerHTML = '<option value="">-- Saved Playlists --</option>';
+            playlistHistory.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.url;
+                option.textContent = item.name;
+                dom.playlistHistorySelect.appendChild(option);
+            });
+            dom.playlistHistorySelect.value = currentSelection; // Preserve selection
+        }
+        
+        function updateTotalFocusDisplay() {
+            const minutes = Math.floor(totalFocusSeconds / 60);
+            const hours = Math.floor(minutes / 60);
+            const remMinutes = minutes % 60;
+            dom.totalFocusDisplay.textContent = (hours > 0) ? `${hours}h ${remMinutes}m` : `${minutes}m`;
+        }
+
+        function onYouTubeIframeAPIReady() {}
+        function loadPlaylist() {
+            const url = dom.playlistUrlInput.value;
+            if (!url) return;
+            const playlistId = extractPlaylistId(url);
+            if (!playlistId) { alert("Invalid YouTube Playlist URL."); return; }
+            
+            addUrlToHistory(url);
+            dom.startBtn.disabled = dom.pauseBtn.disabled = dom.resetBtn.disabled = false;
+            if (player) player.loadPlaylist({ list: playlistId, listType: 'playlist' });
+            else player = new YT.Player('youtube-player', { playerVars: { listType: 'playlist', list: playlistId } });
+        }
+        function extractPlaylistId(url) { return (url.match(/[?&]list=([^&]+)/) || [])[1] || null; }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            dom.timer.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        }
+        function updateProgressBar() {
+            const angle = ((defaultTime - timeLeft) / defaultTime) * 360;
+            dom.progressCircle.style.setProperty('--progress-angle', `${angle}deg`);
+        }
+
+        function startTimer() {
+            if (isRunning || dom.startBtn.disabled) return;
+            isRunning = true;
+            if (player?.playVideo) player.playVideo();
+            timerInterval = setInterval(() => {
+                timeLeft--; totalFocusSeconds++;
+                updateTimerDisplay(); updateProgressBar(); updateTotalFocusDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    if (player) player.stopVideo();
+                    saveFocusTimeToStorage();
+                }
+            }, 1000);
+        }
+        function pauseTimer() {
+            if (!isRunning) return;
+            isRunning = false;
+            clearInterval(timerInterval);
+            if (player?.pauseVideo) player.pauseVideo();
+            saveFocusTimeToStorage();
+        }
+        function resetTimer() {
+            if (isRunning) saveFocusTimeToStorage();
+            isRunning = false; clearInterval(timerInterval); timeLeft = defaultTime;
+            updateTimerDisplay(); updateProgressBar();
+            if (player?.stopVideo) player.stopVideo();
+        }
+
+        function handleKeyPress(e) {
+            if (document.activeElement === dom.playlistUrlInput) return;
+            if (e.code === 'Space') { e.preventDefault(); isRunning ? pauseTimer() : startTimer(); }
+            if (e.code === 'KeyR') resetTimer();
+        }
+        
+        dom.setPlaylistBtn.addEventListener('click', loadPlaylist);
+        dom.playlistUrlInput.addEventListener('keydown', e => e.key === 'Enter' && loadPlaylist());
+        dom.startBtn.addEventListener('click', startTimer);
+        dom.pauseBtn.addEventListener('click', pauseTimer);
+        dom.resetBtn.addEventListener('click', resetTimer);
+        window.addEventListener('keydown', handleKeyPress);
+        
+        dom.playlistHistorySelect.addEventListener('change', (e) => {
+            const selectedUrl = e.target.value;
+            dom.renamePlaylistBtn.disabled = (e.target.selectedIndex === 0);
+            if (selectedUrl) {
+                dom.playlistUrlInput.value = selectedUrl;
+                loadPlaylist();
+            }
+        });
+        dom.renamePlaylistBtn.addEventListener('click', () => {
+            const selectedIndex = dom.playlistHistorySelect.selectedIndex;
+            if (selectedIndex < 1) return;
+            const historyIndex = selectedIndex - 1;
+            const currentItem = playlistHistory[historyIndex];
+            const newName = prompt("Enter a new name for this playlist:", currentItem.name);
+            if (newName && newName.trim() !== '') {
+                playlistHistory[historyIndex].name = newName.trim();
+                saveHistoryToStorage();
+                renderPlaylistHistory();
+                dom.playlistHistorySelect.selectedIndex = selectedIndex; // Re-select the item
+            }
+        });
+        dom.resetStatsBtn.addEventListener('click', () => {
+            if (confirm('Reset your total focus time?')) {
+                totalFocusSeconds = 0; saveFocusTimeToStorage(); updateTotalFocusDisplay();
+            }
+        });
+        dom.clearHistoryBtn.addEventListener('click', () => {
+            if (confirm('Clear your playlist history?')) {
+                playlistHistory = []; saveHistoryToStorage(); renderPlaylistHistory();
+                dom.renamePlaylistBtn.disabled = true;
+            }
+        });
+
+        loadStateFromStorage();
+        updateTimerDisplay();
+        updateProgressBar();
+    </script>
+</body>
+</html>
