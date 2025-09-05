@@ -35,6 +35,7 @@
         .progress-circle {
             width: 280px; height: 280px; border-radius: 50%; display: grid; place-items: center;
             background: conic-gradient(var(--primary-color) var(--progress-angle), var(--grey-color) var(--progress-angle));
+            transition: background 0.5s ease;
         }
         .progress-circle::before {
             content: ''; position: absolute; width: 240px; height: 240px;
@@ -45,7 +46,7 @@
             color: var(--dark-color); position: relative; z-index: 1;
         }
         .controls-section { flex: 1 1 350px; display: flex; flex-direction: column; gap: 20px; }
-        h1 { font-size: 2.2rem; color: var(--dark-color); text-align: center; }
+        h1 { font-size: 2.2rem; color: var(--dark-color); text-align: center; transition: color 0.5s ease; }
         .controls button {
             font-family: 'Poppins', sans-serif; font-size: 1rem; font-weight: 600;
             padding: 12px 20px; margin: 5px; border: none; border-radius: 12px;
@@ -91,7 +92,7 @@
             <div class="progress-circle" id="progress-circle"><div id="timer">25:00</div></div>
         </div>
         <div class="controls-section">
-            <h1>Aura Pomodoro</h1>
+            <h1 id="timer-title">Aura Pomodoro</h1>
             <div class="input-group">
                 <input type="text" id="playlistUrl" placeholder="Paste YouTube Playlist URL">
                 <button id="setPlaylistBtn" title="Set Playlist"><i class="fa-solid fa-check"></i></button>
@@ -123,13 +124,20 @@
         const firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
-        let player, timerInterval, isRunning = false, timeLeft = 1500;
-        const defaultTime = 1500;
+        // --- NEW & MODIFIED VARIABLES ---
+        let player, timerInterval, isRunning = false;
+        const focusDuration = 1500; // 25 minutes
+        const shortBreakDuration = 300; // 5 minutes
+        let currentMode = 'focus'; // 'focus' or 'rest'
+        let currentSessionDuration = focusDuration;
+        let timeLeft = focusDuration;
         let totalFocusSeconds = 0;
         let playlistHistory = []; // Now an array of objects: {url: '', name: ''}
+        const completionSound = new Audio('https://www.soundjay.com/buttons/sounds/button-3.mp3'); // Notification sound
 
         const dom = {
             timer: document.getElementById('timer'),
+            timerTitle: document.getElementById('timer-title'),
             progressCircle: document.getElementById('progress-circle'),
             startBtn: document.getElementById('startBtn'),
             pauseBtn: document.getElementById('pauseBtn'),
@@ -197,6 +205,19 @@
             const remMinutes = minutes % 60;
             dom.totalFocusDisplay.textContent = (hours > 0) ? `${hours}h ${remMinutes}m` : `${minutes}m`;
         }
+        
+        // --- NEW FUNCTION to handle UI changes based on mode ---
+        function updateUIMode(isFocusMode) {
+            if (isFocusMode) {
+                dom.timerTitle.textContent = "Aura Pomodoro";
+                document.title = "Focus Time!";
+                document.documentElement.style.setProperty('--primary-color', '#ff6b6b');
+            } else {
+                dom.timerTitle.textContent = "Time to Rest!";
+                document.title = "Break Time!";
+                document.documentElement.style.setProperty('--primary-color', '#4ecdc4'); // Use secondary color for rest
+            }
+        }
 
         function onYouTubeIframeAPIReady() {}
         function loadPlaylist() {
@@ -217,25 +238,54 @@
             const seconds = timeLeft % 60;
             dom.timer.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
         }
+        
+        // --- MODIFIED to use currentSessionDuration ---
         function updateProgressBar() {
-            const angle = ((defaultTime - timeLeft) / defaultTime) * 360;
+            const angle = ((currentSessionDuration - timeLeft) / currentSessionDuration) * 360;
             dom.progressCircle.style.setProperty('--progress-angle', `${angle}deg`);
+        }
+        
+        // --- MODIFIED to handle mode switching ---
+        function switchMode() {
+            completionSound.play();
+            if (currentMode === 'focus') {
+                currentMode = 'rest';
+                timeLeft = shortBreakDuration;
+                currentSessionDuration = shortBreakDuration;
+                updateUIMode(false); // Switch to rest UI
+                if (player?.pauseVideo) player.pauseVideo();
+            } else {
+                currentMode = 'focus';
+                timeLeft = focusDuration;
+                currentSessionDuration = focusDuration;
+                updateUIMode(true); // Switch to focus UI
+                pauseTimer(); // Pause before starting next focus session
+                if (player?.stopVideo) player.stopVideo();
+            }
+            updateTimerDisplay();
+            updateProgressBar();
         }
 
         function startTimer() {
             if (isRunning || dom.startBtn.disabled) return;
             isRunning = true;
-            if (player?.playVideo) player.playVideo();
+            if (player?.playVideo && currentMode === 'focus') player.playVideo();
             timerInterval = setInterval(() => {
-                timeLeft--; totalFocusSeconds++;
-                updateTimerDisplay(); updateProgressBar(); updateTotalFocusDisplay();
-                if (timeLeft <= 0) {
-                    clearInterval(timerInterval);
-                    if (player) player.stopVideo();
+                timeLeft--;
+                if (currentMode === 'focus') { // Only count focus time for stats
+                    totalFocusSeconds++;
+                    updateTotalFocusDisplay();
+                }
+                updateTimerDisplay(); 
+                updateProgressBar(); 
+                
+                if (timeLeft < 0) {
                     saveFocusTimeToStorage();
+                    switchMode();
                 }
             }, 1000);
         }
+        
         function pauseTimer() {
             if (!isRunning) return;
             isRunning = false;
@@ -243,10 +293,18 @@
             if (player?.pauseVideo) player.pauseVideo();
             saveFocusTimeToStorage();
         }
+        
+        // --- MODIFIED to always reset to focus mode ---
         function resetTimer() {
             if (isRunning) saveFocusTimeToStorage();
-            isRunning = false; clearInterval(timerInterval); timeLeft = defaultTime;
-            updateTimerDisplay(); updateProgressBar();
+            isRunning = false; 
+            clearInterval(timerInterval);
+            currentMode = 'focus';
+            timeLeft = focusDuration;
+            currentSessionDuration = focusDuration;
+            updateTimerDisplay(); 
+            updateProgressBar();
+            updateUIMode(true);
             if (player?.stopVideo) player.stopVideo();
         }
 
